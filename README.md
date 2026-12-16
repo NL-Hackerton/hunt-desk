@@ -4,9 +4,11 @@
 
 Built for [Burn The Chat](https://www.burnthechat.com/) (Application track) on [OpenUI](https://www.openui.com/).
 
+**Try it:** https://hunt-openui.vercel.app (press **Try the sample job**, or paste your own resume and posting)
+
 **Demo video (1 min):** https://youtu.be/0BnW_9yn1QA
 
-![Fit check](docs/fit.png)
+![Fit check streaming in](docs/streaming.png)
 
 ## Why
 
@@ -28,6 +30,12 @@ Applying for a job is the same loop every time: read the posting, decide if you 
 | ![Tailored resume](docs/tailor.png) | ![Cover letter](docs/cover.png) |
 | **Interview prep** | **Free question: salary** |
 | ![Interview prep](docs/interview.png) | ![Salary answer](docs/ask.png) |
+| **Follow-up email** | **First visit** |
+| ![Follow-up email](docs/email.png) | ![Welcome](docs/welcome.png) |
+
+On a phone the pipeline folds above the job and every screen keeps its buttons:
+
+<img src="docs/mobile.png" alt="Hunt on a phone" width="300">
 
 ## Honest by design
 
@@ -35,7 +43,8 @@ A tailoring tool that invents experience gets people rejected or fired. Hunt:
 
 - tells the model to only reword, reorder and sharpen facts already in the resume, and to list anything it cannot support as a **gap** with advice on where to address it instead;
 - **highlights every new name, number or acronym** in a suggested edit that does not appear in your resume, so you check it before accepting;
-- only applies edits whose original text it can find in your resume, and tells you when it cannot.
+- only applies edits whose original text it can find in your resume, and tells you when it cannot;
+- lists names and numbers in a cover letter that appear in neither your resume nor the posting, before you send it.
 
 ## How OpenUI does the work
 
@@ -55,6 +64,7 @@ flowchart LR
 - Each request names the screen the step needs (`FitReport` for a fit check, `ResumeEdits` for tailoring...). Free questions let the model choose.
 - Buttons inside the generated screens call back into the app (`ask`, `setStage`) or arrive through `onAction` as `continue_conversation`.
 - Resume, jobs, accepted edits, notes and ratings stay in the browser (localStorage).
+- The public demo limits each browser to 20 answers per 10 minutes so the shared free model quota lasts.
 
 ## Run it
 

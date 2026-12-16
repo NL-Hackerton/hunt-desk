@@ -1019,6 +1019,24 @@
   .hd-paper {
     padding: 18px;
   }
+  .hd-fit__head {
+    gap: 12px;
+  }
+  .hd-ring {
+    width: 68px;
+    height: 68px;
+  }
+  .hd-ring span {
+    width: 52px;
+    height: 52px;
+    font-size: 24px;
+  }
+  .hd-title {
+    font-size: 23px;
+  }
+  .hd-stage {
+    display: flex;
+  }
 }
 
 /* ---------- Claim check ---------- */
