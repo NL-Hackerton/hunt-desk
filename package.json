@@ -1,0 +1,38 @@
+{
+  "name": "hunt-desk",
+  "version": "0.1.0",
+  "private": true,
+  "scripts": {
+    "dev": "next dev",
+    "build": "next build",
+    "start": "next start",
+    "lint": "eslint",
+    "generate": "openui generate src/lib/openui.tsx --spec --out src/lib/openui.spec.json",
+    "predev": "npm run generate",
+    "prebuild": "npm run generate"
+  },
+  "dependencies": {
+    "@anthropic-ai/sdk": "^1.21.0",
+    "@openuidev/lang-core": "^1.3.0",
+    "@openuidev/react-headless": "^0.20.6",
+    "@openuidev/react-lang": "^1.3.0",
+    "@openuidev/react-ui": "^0.20.6",
+    "next": "16.5.2",
+    "openai": "^7.76.0",
+    "react": "19.3.1",
+    "react-dom": "19.3.1",
+    "zod": "^4.6.7",
+    "zustand": "^4.5.7"
+  },
+  "devDependencies": {
+    "@openuidev/cli": "^0.6.5",
+    "@tailwindcss/turbopack": "4.3.3",
+    "@types/node": "^20",
+    "@types/react": "^19",
+    "@types/react-dom": "^19",
+    "eslint": "^10",
+    "eslint-config-next": "16.5.2",
+    "tailwindcss": "4.3.3",
+    "typescript": "^5"
+  }
+}
