@@ -988,7 +988,8 @@
   font-weight: 600;
 }
 .hd-paper--mail {
-  gap: 0;
+  display: block;
+  white-space: pre-wrap;
 }
 .hd-paper--mail:focus {
   outline: 2px solid var(--ember-soft);

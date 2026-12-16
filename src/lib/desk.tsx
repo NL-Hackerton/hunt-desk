@@ -20,3 +20,10 @@ export function useDesk(): DeskActions {
   if (!desk) throw new Error("useDesk must be used inside DeskContext");
   return desk;
 }
+
+/** Per-screen facts: whether this screen is still streaming and whether it is the newest of its kind. */
+export const ScreenContext = createContext<{ streaming: boolean; latest: boolean }>({ streaming: false, latest: true });
+
+export function useScreen() {
+  return useContext(ScreenContext);
+}

@@ -52,7 +52,10 @@ const MODEL = process.env.OPENUI_MODEL ?? "google/gemini-3.6-flash-free";
 
 export async function POST(req: Request) {
   const parsed = Body.safeParse(await req.json().catch(() => null));
-  if (!parsed.success) return Response.json({ error: "Invalid request" }, { status: 400 });
+  if (!parsed.success) {
+    const issue = parsed.error.issues[0];
+    return Response.json({ error: `Invalid ${issue?.path.join(".") || "request"}: ${issue?.message ?? "check the input"}` }, { status: 400 });
+  }
   const b = parsed.data;
   if (!process.env.THESYS_API_KEY) return Response.json({ error: "THESYS_API_KEY is not set" }, { status: 500 });
   const gateway = new OpenAI({
@@ -77,6 +80,7 @@ export async function POST(req: Request) {
       {
         model: MODEL,
         stream: true,
+        max_tokens: 4096,
         messages: [
           { role: "system", content: systemPrompt },
           { role: "user", content: user },
@@ -86,7 +90,8 @@ export async function POST(req: Request) {
     );
   } catch (err) {
     const status = err instanceof OpenAI.APIError ? (err.status ?? 502) : 502;
-    const message = err instanceof Error ? err.message : "Model request failed";
+    const message = status === 429 ? "The free model limit was reached. Try again later." : "The model request failed. Try again.";
+    console.error("answer: gateway request failed", err);
     return Response.json({ error: message }, { status });
   }
 

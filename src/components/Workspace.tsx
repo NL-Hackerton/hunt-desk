@@ -3,7 +3,7 @@
 import { BuiltinActionType, Renderer, type ActionEvent } from "@openuidev/react-lang";
 import { ThemeProvider, createTheme } from "@openuidev/react-ui";
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
-import { DeskContext, type DeskActions, type Intent } from "@/lib/desk";
+import { DeskContext, ScreenContext, type DeskActions, type Intent } from "@/lib/desk";
 import { library } from "@/lib/openui";
 import { SAMPLE_POSTING, SAMPLE_RESUME } from "@/lib/samples";
 import { STAGES, useActiveJob, useHunt, type Job, type Screen, type Stage } from "@/lib/store";
@@ -156,13 +156,14 @@ function JobView({ job, onResume }: { job: Job; onResume: () => void }) {
       const previous = latest?.screens.find((s) => s.intent === intent)?.content;
       const screen: Screen = { id: Math.random().toString(36).slice(2, 10), intent, question, content: "", createdAt: Date.now() };
       setLive({ jobId: job.id, screen });
+      let acc = "";
       try {
         const res = await fetch("/api/answer", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({
             intent,
-            question,
+            question: question.slice(0, 2000),
             resume: useHunt.getState().resume,
             posting: job.posting,
             stage: latest?.stage ?? job.stage,
@@ -175,15 +176,17 @@ function JobView({ job, onResume }: { job: Job; onResume: () => void }) {
           throw new Error(msg.error ?? "Request failed");
         }
         const reader = res.body.pipeThrough(new TextDecoderStream()).getReader();
-        let acc = "";
         for (;;) {
           const { value, done } = await reader.read();
           if (done) break;
           acc += value;
           setLive({ jobId: job.id, screen: { ...screen, content: acc } });
         }
-        putScreen(job.id, { ...screen, content: acc });
+        if (acc) putScreen(job.id, { ...screen, content: acc });
+        else setError("The model returned an empty answer. Try again.");
       } catch (err) {
+        // A stopped answer keeps what already streamed in.
+        if (acc) putScreen(job.id, { ...screen, content: acc });
         if (ac.signal.aborted) return;
         setError(err instanceof Error ? err.message : "Something went wrong");
       } finally {
@@ -224,7 +227,7 @@ function JobView({ job, onResume }: { job: Job; onResume: () => void }) {
       if (event.type === BuiltinActionType.ContinueConversation) {
         const ctx = event.params?.context;
         void ask("ask", ctx ? `${event.humanFriendlyMessage}\nContext: ${JSON.stringify(ctx)}` : event.humanFriendlyMessage);
-      } else if (event.type === BuiltinActionType.OpenUrl && typeof event.params?.url === "string") {
+      } else if (event.type === BuiltinActionType.OpenUrl && typeof event.params?.url === "string" && /^https?:\/\//i.test(event.params.url)) {
         window.open(event.params.url, "_blank", "noopener,noreferrer");
       }
     },
@@ -286,6 +289,7 @@ function JobView({ job, onResume }: { job: Job; onResume: () => void }) {
             onChange={(e) => setDraft(e.target.value)}
             placeholder="Ask anything about this job: salary range, what to ask them, how to explain a gap..."
             aria-label="Ask about this job"
+            maxLength={1500}
           />
           {streaming ? (
             <button type="button" className="hd-btn" onClick={() => abortRef.current?.abort()}>
@@ -307,7 +311,14 @@ function JobView({ job, onResume }: { job: Job; onResume: () => void }) {
 
       <div className="hd-screens">
         {screens.map((s, i) => (
-          <ScreenView key={s.id} screen={s} streaming={streaming && i === 0 && live?.screen.id === s.id} defaultOpen={i === 0} onAction={onAction} />
+          <ScreenView
+            key={s.id}
+            screen={s}
+            streaming={streaming && i === 0 && live?.screen.id === s.id}
+            latest={screens.findIndex((x) => x.intent === s.intent) === i}
+            defaultOpen={i === 0}
+            onAction={onAction}
+          />
         ))}
         {!screens.length && !streaming && (
           <div className="hd-empty">
@@ -347,11 +358,13 @@ const INTENT_LABEL: Record<Intent, string> = {
 function ScreenView({
   screen,
   streaming,
+  latest,
   defaultOpen,
   onAction,
 }: {
   screen: Screen;
   streaming: boolean;
+  latest: boolean;
   defaultOpen: boolean;
   onAction: (e: ActionEvent) => void;
 }) {
@@ -367,7 +380,9 @@ function ScreenView({
       {open && (
         <div className="hd-screen__body">
           {screen.content ? (
-            <Renderer library={library} response={screen.content} isStreaming={streaming} onAction={onAction} />
+            <ScreenContext.Provider value={{ streaming, latest }}>
+              <Renderer library={library} response={screen.content} isStreaming={streaming} onAction={onAction} />
+            </ScreenContext.Provider>
           ) : (
             <div className="hd-skeleton" aria-label="Building screen">
               <span />
@@ -397,7 +412,7 @@ function ResumeDrawer({ onClose }: { onClose: () => void }) {
             Close
           </button>
         </header>
-        <textarea className="hd-textarea" rows={18} value={text} onChange={(e) => setText(e.target.value)} placeholder="Paste your resume as plain text…" autoFocus />
+        <textarea className="hd-textarea" rows={18} value={text} onChange={(e) => setText(e.target.value)} placeholder="Paste your resume as plain text…" maxLength={20000} autoFocus />
         <footer className="hd-actions">
           <button
             type="button"
@@ -420,6 +435,7 @@ function ResumeDrawer({ onClose }: { onClose: () => void }) {
 
 function NewJobDialog({ onClose }: { onClose: () => void }) {
   const addJob = useHunt((s) => s.addJob);
+  const hasResume = useHunt((s) => s.resume.length > 0);
   const [text, setText] = useState("");
   return (
     <div className="hd-overlay" role="dialog" aria-modal aria-label="New job posting" onClick={onClose}>
@@ -433,7 +449,7 @@ function NewJobDialog({ onClose }: { onClose: () => void }) {
             Close
           </button>
         </header>
-        <textarea className="hd-textarea" rows={16} value={text} onChange={(e) => setText(e.target.value)} placeholder="Title, company, responsibilities, requirements…" autoFocus />
+        <textarea className="hd-textarea" rows={16} value={text} onChange={(e) => setText(e.target.value)} placeholder="Title, company, responsibilities, requirements…" maxLength={20000} autoFocus />
         <footer className="hd-actions">
           <button
             type="button"
@@ -444,7 +460,7 @@ function NewJobDialog({ onClose }: { onClose: () => void }) {
               onClose();
             }}
           >
-            Check my fit
+            {hasResume ? "Check my fit" : "Save job"}
           </button>
           <button type="button" className="hd-btn hd-btn--ghost" onClick={() => setText(SAMPLE_POSTING)}>
             Use sample posting

@@ -134,7 +134,7 @@ export function applyEdits(resume: string, edits: Record<string, string>): { tex
   let text = resume;
   const missed: string[] = [];
   for (const [before, after] of Object.entries(edits)) {
-    if (before && text.includes(before)) text = text.replace(before, after);
+    if (before && text.includes(before)) text = text.replace(before, () => after);
     else missed.push(after);
   }
   return { text, missed };

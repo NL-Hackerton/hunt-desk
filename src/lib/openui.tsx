@@ -2,9 +2,9 @@
 
 import { defineComponent } from "@openuidev/react-lang";
 import { openuiChatLibrary } from "@openuidev/react-ui/genui-lib";
-import { type CSSProperties, useEffect, useMemo, useState } from "react";
+import { type CSSProperties, useEffect, useMemo, useRef, useState } from "react";
 import { z } from "zod/v4";
-import { useDesk } from "./desk";
+import { useDesk, useScreen } from "./desk";
 import { applyEdits, useHunt } from "./store";
 
 /* ---------- Fit check ---------- */
@@ -35,6 +35,7 @@ const FitReport = defineComponent({
   }),
   component: function FitReportView({ props }) {
     const desk = useDesk();
+    const screen = useScreen();
     const updateJob = useHunt((s) => s.updateJob);
     const [filter, setFilter] = useState<"all" | "met" | "partial" | "missing">("all");
     const reqs = (props.requirements ?? []).map((r) => r.props).filter(Boolean);
@@ -43,9 +44,9 @@ const FitReport = defineComponent({
     const score = Math.max(0, Math.min(100, Math.round(props.score ?? 0)));
 
     useEffect(() => {
-      if (desk.streaming || !props.role) return;
+      if (screen.streaming || !screen.latest || !props.role) return;
       updateJob(desk.jobId, { title: props.role, company: props.company ?? "", fitScore: score });
-    }, [desk.streaming, desk.jobId, props.role, props.company, score, updateJob]);
+    }, [screen.streaming, screen.latest, desk.jobId, props.role, props.company, score, updateJob]);
 
     const gaps = reqs.filter((r) => r?.status !== "met").map((r) => r.requirement);
     const shown = reqs.filter((r) => filter === "all" || r?.status === filter);
@@ -86,7 +87,7 @@ const FitReport = defineComponent({
           )}
         </ul>
 
-        {(props.strengths?.length || props.risks?.length) && (
+        {props.strengths?.length || props.risks?.length ? (
           <div className="hd-cols">
             {props.strengths?.length ? (
               <div>
@@ -101,7 +102,7 @@ const FitReport = defineComponent({
               </div>
             ) : null}
           </div>
-        )}
+        ) : null}
 
         <footer className="hd-actions">
           <button
@@ -305,12 +306,13 @@ const CoverLetter = defineComponent({
   }),
   component: function CoverLetterView({ props }) {
     const desk = useDesk();
+    const paper = useRef<HTMLElement>(null);
     const [copied, setCopied] = useState(false);
     const paragraphs = props.paragraphs ?? [];
     const words = paragraphs.join(" ").split(/\s+/).filter(Boolean).length;
 
     const readLetter = () => {
-      const nodes = document.querySelectorAll<HTMLElement>(`[data-letter="${desk.jobId}"] [data-part]`);
+      const nodes = paper.current?.querySelectorAll<HTMLElement>("[data-part]") ?? [];
       return Array.from(nodes)
         .map((n) => n.innerText.trim())
         .join("\n\n");
@@ -339,7 +341,7 @@ const CoverLetter = defineComponent({
             </button>
           ))}
         </div>
-        <article className="hd-paper" data-letter={desk.jobId}>
+        <article className="hd-paper" ref={paper}>
           <p data-part contentEditable suppressContentEditableWarning>{props.greeting}</p>
           {paragraphs.map((p, i) => (
             <div key={i} className="hd-para">
@@ -509,7 +511,11 @@ const EmailDraft = defineComponent({
   }),
   component: function EmailDraftView({ props }) {
     const [copied, setCopied] = useState(false);
-    const mailto = `mailto:${encodeURIComponent(props.to?.includes("@") ? props.to : "")}?subject=${encodeURIComponent(props.subject ?? "")}&body=${encodeURIComponent(props.body ?? "")}`;
+    const bodyRef = useRef<HTMLDivElement>(null);
+    // Read the edited text at click time so in-place edits reach the mail app and the clipboard.
+    const body = () => bodyRef.current?.innerText.trim() ?? props.body ?? "";
+    const mailto = () =>
+      `mailto:${encodeURIComponent(props.to?.includes("@") ? props.to : "")}?subject=${encodeURIComponent(props.subject ?? "")}&body=${encodeURIComponent(body())}`;
     return (
       <section className="hd-mail">
         <p className="hd-eyebrow">{props.purpose}</p>
@@ -519,20 +525,18 @@ const EmailDraft = defineComponent({
           <dt>Subject</dt>
           <dd>{props.subject}</dd>
         </dl>
-        <div className="hd-paper hd-paper--mail" contentEditable suppressContentEditableWarning>
-          {(props.body ?? "").split("\n").map((l, i) => (
-            <p key={i}>{l || "\u00a0"}</p>
-          ))}
+        <div ref={bodyRef} className="hd-paper hd-paper--mail" contentEditable suppressContentEditableWarning>
+          {props.body ?? ""}
         </div>
         <footer className="hd-actions">
-          <a className="hd-btn hd-btn--primary" href={mailto}>
+          <a className="hd-btn hd-btn--primary" href="mailto:" onClick={(e) => (e.currentTarget.href = mailto())}>
             Open in mail app
           </a>
           <button
             type="button"
             className="hd-btn"
             onClick={async () => {
-              await navigator.clipboard.writeText(`${props.subject}\n\n${props.body}`);
+              await navigator.clipboard.writeText(`${props.subject}\n\n${body()}`);
               setCopied(true);
               setTimeout(() => setCopied(false), 1600);
             }}
