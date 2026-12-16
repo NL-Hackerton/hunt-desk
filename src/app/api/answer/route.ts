@@ -48,11 +48,6 @@ const systemPrompt = generateSystemPrompt({
   },
 });
 
-const gateway = new OpenAI({
-  apiKey: process.env.THESYS_API_KEY,
-  baseURL: process.env.OPENUI_BASE_URL ?? "https://api.thesys.dev/v1",
-});
-
 const MODEL = process.env.OPENUI_MODEL ?? "google/gemini-3.6-flash-free";
 
 export async function POST(req: Request) {
@@ -60,6 +55,10 @@ export async function POST(req: Request) {
   if (!parsed.success) return Response.json({ error: "Invalid request" }, { status: 400 });
   const b = parsed.data;
   if (!process.env.THESYS_API_KEY) return Response.json({ error: "THESYS_API_KEY is not set" }, { status: 500 });
+  const gateway = new OpenAI({
+    apiKey: process.env.THESYS_API_KEY,
+    baseURL: process.env.OPENUI_BASE_URL ?? "https://api.thesys.dev/v1",
+  });
 
   const user = [
     `TASK: ${b.question}`,
