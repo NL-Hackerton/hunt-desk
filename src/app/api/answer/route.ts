@@ -50,7 +50,23 @@ const systemPrompt = generateSystemPrompt({
 
 const MODEL = process.env.OPENUI_MODEL ?? "google/gemini-3.6-flash-free";
 
+/** Per-client budget so a public demo cannot drain the shared Gateway quota. Resets with the server instance. */
+const WINDOW_MS = 10 * 60 * 1000;
+const MAX_PER_WINDOW = 20;
+const recent = new Map<string, number[]>();
+
+function overLimit(req: Request): boolean {
+  const client = req.headers.get("x-forwarded-for")?.split(",")[0]?.trim() || "local";
+  const now = Date.now();
+  const hits = (recent.get(client) ?? []).filter((t) => now - t < WINDOW_MS);
+  hits.push(now);
+  recent.set(client, hits);
+  return hits.length > MAX_PER_WINDOW;
+}
+
 export async function POST(req: Request) {
+  if (Number(req.headers.get("content-length") ?? 0) > 60_000) return Response.json({ error: "Request too large" }, { status: 413 });
+  if (overLimit(req)) return Response.json({ error: "Too many requests from this browser. Wait a few minutes and try again." }, { status: 429 });
   const parsed = Body.safeParse(await req.json().catch(() => null));
   if (!parsed.success) {
     const issue = parsed.error.issues[0];

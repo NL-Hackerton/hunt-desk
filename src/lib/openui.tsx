@@ -306,10 +306,15 @@ const CoverLetter = defineComponent({
   }),
   component: function CoverLetterView({ props }) {
     const desk = useDesk();
+    const screen = useScreen();
     const paper = useRef<HTMLElement>(null);
     const [copied, setCopied] = useState(false);
+    const resume = useHunt((s) => s.resume);
     const paragraphs = props.paragraphs ?? [];
     const words = paragraphs.join(" ").split(/\s+/).filter(Boolean).length;
+    // Names and terms from the posting belong in a letter; flag specifics that appear in neither the resume nor the posting.
+    const posting = useHunt((s) => s.jobs.find((j) => j.id === desk.jobId)?.posting ?? "");
+    const claims = screen.streaming ? [] : [...newClaims(paragraphs.join(" "), `${resume}\n${posting}`)];
 
     const readLetter = () => {
       const nodes = paper.current?.querySelectorAll<HTMLElement>("[data-part]") ?? [];
@@ -358,6 +363,16 @@ const CoverLetter = defineComponent({
           ))}
           <p data-part contentEditable suppressContentEditableWarning className="hd-signoff">{props.signoff}</p>
         </article>
+        {claims.length > 0 && (
+          <p className="hd-claim-note">
+            Not in your resume or the posting, check before sending:{" "}
+            {claims.map((c) => (
+              <mark key={c} className="hd-claim">
+                {c}
+              </mark>
+            ))}
+          </p>
+        )}
         <footer className="hd-actions">
           <button
             type="button"
