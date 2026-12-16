@@ -4,6 +4,8 @@
 
 Built for [Burn The Chat](https://www.burnthechat.com/) (Application track) on [OpenUI](https://www.openui.com/).
 
+**Demo video (1 min):** https://youtu.be/0BnW_9yn1QA
+
 ![Fit check](docs/fit.png)
 
 ## Why
