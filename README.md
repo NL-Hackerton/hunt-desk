@@ -6,7 +6,7 @@ Built for [Burn The Chat](https://www.burnthechat.com/) (Application track) on [
 
 **Try it:** https://hunt-openui.vercel.app (press **Try the sample job**, or paste your own resume and posting)
 
-**Demo video (1 min):** https://youtu.be/0BnW_9yn1QA
+**Demo video (1 min):** https://youtu.be/0BnW_9yn1QA (a real public job posting from Quo with a fictional resume)
 
 ![Fit check streaming in](docs/streaming.png)
 
